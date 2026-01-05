@@ -1,13 +1,19 @@
-import * as LegacyFileSystem from 'expo-file-system/legacy';
-import type { SQLiteDatabase } from 'expo-sqlite';
 import * as SQLite from 'expo-sqlite';
-import { Task } from '../types/task';
 
-const db = SQLite.openDatabaseSync('smartTaskManager.db');
+let db: SQLite.SQLiteDatabase | null = null;
 
-export const initDatabase = async (db: SQLiteDatabase) => {
+export const getDatabase = () => {
+  if (!db) {
+    db = SQLite.openDatabaseSync('smartTaskManager.db');
+  }
+  return db;
+};
+
+export const initDatabase = async () => {
+  const db = getDatabase();
   try {
     await db.execAsync(`
+      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
@@ -18,13 +24,14 @@ export const initDatabase = async (db: SQLiteDatabase) => {
         imagePath TEXT
       );
     `);
-    console.log('✅ Table "tasks" is ready!');
+    console.log('Database initialized successfully');
   } catch (error) {
-    console.log('❌ Error creating table:', error);
+    console.error('Database init error:', error);
   }
 };
 
-export const getAllTasks = (): Task[] => {
+export const getAllTasks = () => {
+  const db = getDatabase();
   try {
     const result = db.getAllSync('SELECT * FROM tasks ORDER BY id DESC;');
     return result.map((row: any) => ({
@@ -37,32 +44,63 @@ export const getAllTasks = (): Task[] => {
       imagePath: row.imagePath || null,
     }));
   } catch (error) {
-    console.log('Error reading tasks:', error);
+    console.error('Get tasks error:', error);
     return [];
   }
 };
 
-// Add this function - fixes Complete button
-export const markAsCompleted = (id: number) => {
+export const addTask = (task: any) => {
+  const db = getDatabase();
   try {
-    db.runSync('UPDATE tasks SET completed = 1 WHERE id = ?;', [id]);
+    db.runSync(
+      'INSERT INTO tasks (title, description, dueDate, priority, completed, imagePath) VALUES (?, ?, ?, ?, ?, ?);',
+      [
+        task.title,
+        task.description || null,
+        task.dueDate,
+        task.priority,
+        0,
+        task.imagePath,
+      ]
+    );
   } catch (error) {
-    console.log('Complete error:', error);
+    console.error('Add task error:', error);
   }
 };
 
-// Add this function - fixes Delete button
-export const deleteTask = (id: number) => {
+export const updateTask = (task: any) => {
+  const db = getDatabase();
   try {
-    // Optional: delete image file too
-    const tasks = getAllTasks();
-    const task = tasks.find(t => t.id === id);
-    if (task?.imagePath) {
-      LegacyFileSystem.deleteAsync(task.imagePath, { idempotent: true });
-    }
+    db.runSync(
+      'UPDATE tasks SET title = ?, description = ?, dueDate = ?, priority = ?, imagePath = ? WHERE id = ?;',
+      [
+        task.title,
+        task.description || null,
+        task.dueDate,
+        task.priority,
+        task.imagePath,
+        task.id,
+      ]
+    );
+  } catch (error) {
+    console.error('Update task error:', error);
+  }
+};
 
+export const markAsCompleted = (id: number) => {
+  const db = getDatabase();
+  try {
+    db.runSync('UPDATE tasks SET completed = 1 WHERE id = ?;', [id]);
+  } catch (error) {
+    console.error('Complete error:', error);
+  }
+};
+
+export const deleteTask = (id: number) => {
+  const db = getDatabase();
+  try {
     db.runSync('DELETE FROM tasks WHERE id = ?;', [id]);
   } catch (error) {
-    console.log('Delete error:', error);
+    console.error('Delete error:', error);
   }
 };

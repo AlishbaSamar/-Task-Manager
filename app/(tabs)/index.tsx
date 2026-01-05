@@ -3,8 +3,8 @@ import { format } from 'date-fns';
 import { Link, router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { deleteTask, getAllTasks, markAsCompleted } from '../../services/database.ts';
-import { Task } from '../../types/task.ts';
+import { deleteTask, getAllTasks, markAsCompleted } from '../../services/database';
+import { Task } from '../../types/task';
 
 export default function ActiveTasksScreen() {
   const [tasks, setTasks] = useState<Task[]>([]);
